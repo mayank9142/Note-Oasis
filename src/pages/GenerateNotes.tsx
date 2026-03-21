@@ -304,6 +304,7 @@ ${commonRules}`;
       }
 
       setGeneratedNotes(parsedNotes);
+      localStorage.setItem('latestStudyTopic', topic);
     } catch (err) {
       console.error("Error generating notes:", err);
       setError(

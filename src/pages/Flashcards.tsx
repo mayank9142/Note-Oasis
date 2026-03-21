@@ -112,7 +112,8 @@ const Flashcards = () => {
         throw new Error("Gemini API key not found. Please add VITE_GEMINI_API_KEY to your .env file");
       }
 
-      const prompt = `You are creating current affairs flashcards for February 2026. Generate exactly 5 UNIQUE flashcards about plausible recent developments.
+      const currentDate = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      const prompt = `You are creating current affairs flashcards. Based on your knowledge, generate exactly 5 UNIQUE flashcards about REAL, FACTUAL recent global developments. If you do not have information for the current date (${currentDate}), provide the most recent significant factual events you have in your knowledge base. DO NOT invent plausible or fictional events; ONLY use real, verified facts.
 
 CRITICAL UNIQUENESS REQUIREMENT:
 - Session ID: ${sessionId}
@@ -128,8 +129,8 @@ Focus on these specific topic areas (one per card):
 4. ${selectedTopics[3]}
 5. ${selectedTopics[4]}
 
-Create realistic, plausible current affairs that could be happening in February 2026. Each should:
-- Sound like a real news headline/development
+Focus on actual, real-world events. Each should:
+- Be an authentic, real news headline/development
 - Include specific details (names, numbers, locations)
 - Be educational and interesting
 - Feel current and relevant
