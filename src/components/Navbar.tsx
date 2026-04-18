@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Menu, X, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/clerk-react";
 
 const navLinks = [
   { label: "Features", href: "#features" },
@@ -56,6 +57,14 @@ const Navbar = () => {
               Get Started
             </Button>
           </Link>
+          <SignedIn>
+            <UserButton />
+          </SignedIn>
+          <SignedOut>
+            <SignInButton mode="modal">
+              <Button size="sm" variant="outline">Log In</Button>
+            </SignInButton>
+          </SignedOut>
         </div>
 
         {/* Mobile Toggle */}
@@ -101,6 +110,18 @@ const Navbar = () => {
                 Get Started
               </Button>
             </Link>
+            <SignedIn>
+              <div className="py-2 flex justify-center">
+                <UserButton />
+              </div>
+            </SignedIn>
+            <SignedOut>
+              <SignInButton mode="modal">
+                <Button variant="outline" size="sm" className="w-full">
+                  Log In
+                </Button>
+              </SignInButton>
+            </SignedOut>
           </div>
         </motion.div>
       )}

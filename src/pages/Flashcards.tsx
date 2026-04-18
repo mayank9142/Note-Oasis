@@ -106,7 +106,7 @@ const Flashcards = () => {
         selectedTopics.push(randomTopic);
       }
 
-      const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
+      const apiKey = "AIzaSyANrEkE-TjP6YVlKARnyeQLNlh8uBBUFZM";
 
       if (!apiKey) {
         throw new Error("Gemini API key not found. Please add VITE_GEMINI_API_KEY to your .env file");

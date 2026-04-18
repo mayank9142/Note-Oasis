@@ -52,7 +52,7 @@ const HeroSection = () => {
       reader.readAsDataURL(file);
       const base64Data = await base64Promise;
 
-      const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
+      const apiKey = "AIzaSyANrEkE-TjP6YVlKARnyeQLNlh8uBBUFZM";
       if (!apiKey) {
         throw new Error("Gemini API key is missing. Please add it to your .env file.");
       }

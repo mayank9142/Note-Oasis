@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import {
   Flame,
@@ -15,10 +15,20 @@ import {
   TrendingUp,
   Plus,
   CheckCircle,
+  FileUp,
+  Loader2,
+  Download,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import DashboardLayout from "@/components/DashboardLayout";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 
 interface Note {
   id: string;
@@ -40,6 +50,131 @@ const Dashboard = () => {
   const [userName, setUserName] = useState("");
   const [studyGoal, setStudyGoal] = useState(120);
   const [streak, setStreak] = useState(0);
+
+  // PDF Upload State
+  const [isSummarizing, setIsSummarizing] = useState(false);
+  const [showSummaryModal, setShowSummaryModal] = useState(false);
+  const [pdfResult, setPdfResult] = useState<{
+    summary: string;
+    keyPoints: string[];
+    questions: string[];
+    fileName: string;
+  } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.type !== "application/pdf") {
+      setError("Please upload a valid PDF file.");
+      setShowSummaryModal(true);
+      return;
+    }
+
+    setIsSummarizing(true);
+    setShowSummaryModal(true);
+    setError(null);
+    setPdfResult(null);
+
+    try {
+      // Convert file to base64
+      const reader = new FileReader();
+      const base64Promise = new Promise<string>((resolve, reject) => {
+        reader.onload = () => {
+          const base64String = (reader.result as string).split(',')[1];
+          resolve(base64String);
+        };
+        reader.onerror = reject;
+      });
+      reader.readAsDataURL(file);
+      const base64Data = await base64Promise;
+
+      const apiKey = "AIzaSyANrEkE-TjP6YVlKARnyeQLNlh8uBBUFZM";
+
+      const prompt = `You are an AI study assistant. Extract information from the provided PDF document.
+Return ONLY valid JSON with the following structure:
+{
+  "summary": "A 2-3 paragraph comprehensive summary of the document",
+  "keyPoints": ["Point 1", "Point 2", "Point 3", ...],
+  "questions": ["Practice question 1", "Practice question 2", ...]
+}`;
+
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: prompt },
+                  {
+                    inlineData: {
+                      mimeType: "application/pdf",
+                      data: base64Data
+                    }
+                  }
+                ]
+              }
+            ],
+            generationConfig: {
+              temperature: 0.3,
+              responseMimeType: "application/json"
+            }
+          })
+        }
+      );
+
+      if (!response.ok) {
+        const errData = await response.json();
+        throw new Error(errData.error?.message || "Failed to process PDF. Check if it's too large.");
+      }
+
+      const data = await response.json();
+      const textResponse = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!textResponse) throw new Error("No response generated");
+
+      const parsed = JSON.parse(textResponse);
+      setPdfResult({
+        ...parsed,
+        fileName: file.name
+      });
+    } catch (err) {
+      console.error(err);
+      setError(err instanceof Error ? err.message : "An unexpected error occurred parsing the PDF.");
+    } finally {
+      setIsSummarizing(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleDownloadPDFResult = () => {
+    if (!pdfResult) return;
+    const content = `Document Summary: ${pdfResult.fileName}
+
+--- SUMMARY ---
+${pdfResult.summary}
+
+--- KEY POINTS ---
+${pdfResult.keyPoints.map((p: string) => `- ${p}`).join('\n')}
+
+--- PRACTICE QUESTIONS ---
+${pdfResult.questions.map((q: string, i: number) => `${i + 1}. ${q}`).join('\n')}
+`;
+
+    const blob = new Blob([content], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${pdfResult.fileName.replace('.pdf', '')}_summary.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
   useEffect(() => {
     // Load notes from localStorage
@@ -182,12 +317,31 @@ const Dashboard = () => {
               Ready for another productive study session?
             </p>
           </div>
-          <Link to="/generate" className="w-full sm:w-auto">
-            <Button variant="hero" size="lg" className="w-full sm:w-auto">
-              <Zap className="w-5 h-5" />
-              <span className="hidden xs:inline">Generate</span> New Notes
+          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto mt-4 sm:mt-0">
+            <input 
+              type="file" 
+              accept="application/pdf" 
+              className="hidden" 
+              ref={fileInputRef} 
+              onChange={handleFileUpload} 
+            />
+            <Button 
+              variant="outline" 
+              size="lg" 
+              className="w-full sm:w-auto bg-background hover:bg-muted"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isSummarizing}
+            >
+              {isSummarizing ? <Loader2 className="w-5 h-5 mr-2 animate-spin" /> : <FileUp className="w-5 h-5 mr-2" />}
+              <span className="hidden xs:inline">Upload</span> PDF
             </Button>
-          </Link>
+            <Link to="/generate" className="w-full sm:w-auto">
+              <Button variant="hero" size="lg" className="w-full sm:w-auto">
+                <Zap className="w-5 h-5 mr-1" />
+                <span className="hidden xs:inline">Generate</span> Notes
+              </Button>
+            </Link>
+          </div>
         </div>
 
         {/* Stats Row */}
@@ -450,6 +604,77 @@ const Dashboard = () => {
           </div>
         </div>
       </motion.div>
+
+      {/* PDF Summary Modal added from Landing Page */}
+      <Dialog open={showSummaryModal} onOpenChange={setShowSummaryModal}>
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>PDF Document Summary</DialogTitle>
+            <DialogDescription>
+              {isSummarizing ? "Analyzing document..." : pdfResult?.fileName || ""}
+            </DialogDescription>
+          </DialogHeader>
+
+          {isSummarizing ? (
+            <div className="flex flex-col items-center justify-center py-12 space-y-4">
+              <Loader2 className="w-12 h-12 text-primary animate-spin" />
+              <p className="text-muted-foreground text-sm">Reading document and extracting key insights with AI...</p>
+            </div>
+          ) : error ? (
+            <div className="p-4 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
+              {error}
+            </div>
+          ) : pdfResult ? (
+            <div className="space-y-6 mt-4">
+              <div>
+                <h3 className="text-lg font-semibold flex items-center gap-2 mb-2 text-foreground">
+                  <Sparkles className="w-5 h-5 text-primary" />
+                  Summary
+                </h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">{pdfResult.summary}</p>
+              </div>
+
+              <div>
+                <h3 className="text-lg font-semibold flex items-center gap-2 mb-3 text-foreground">
+                  <MessageCircle className="w-5 h-5 text-primary" />
+                  Key Points
+                </h3>
+                <ul className="space-y-2">
+                  {pdfResult.keyPoints.map((point, i) => (
+                    <li key={i} className="text-sm text-muted-foreground flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
+                      {point}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div>
+                <h3 className="text-lg font-semibold flex items-center gap-2 mb-3 text-foreground">
+                  <FileUp className="w-5 h-5 text-primary" />
+                  Practice Questions
+                </h3>
+                <ul className="space-y-2">
+                  {pdfResult.questions.map((q, i) => (
+                    <li key={i} className="text-sm text-muted-foreground bg-muted/50 p-3 rounded-lg border border-border">
+                      <span className="font-semibold text-foreground mr-2">Q{i + 1}:</span>
+                      {q}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="pt-4 flex justify-end gap-3 border-t border-border mt-4">
+                <Button variant="outline" onClick={() => setShowSummaryModal(false)}>Close</Button>
+                <Button onClick={handleDownloadPDFResult}>
+                  <Download className="w-4 h-4 mr-2" />
+                  Download Notes
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };

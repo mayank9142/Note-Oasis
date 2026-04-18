@@ -53,7 +53,7 @@ const AIChatbot = () => {
     setIsLoading(true);
 
     try {
-      const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
+      const apiKey = "AIzaSyANrEkE-TjP6YVlKARnyeQLNlh8uBBUFZM";
 
       if (!apiKey) {
         throw new Error("Gemini API key not found. Please add VITE_GEMINI_API_KEY to your .env file");
@@ -164,31 +164,70 @@ const AIChatbot = () => {
   };
 
   const formatMessage = (content: string) => {
-    // Simple markdown-like formatting
+    // Advanced markdown-like formatting
     return content.split('\n').map((line, i) => {
-      // Handle bullet points
-      if (line.startsWith('- ') || line.startsWith('* ')) {
-        return (
-          <li key={i} className="ml-4 list-disc">
-            {line.substring(2)}
-          </li>
-        );
-      }
-      // Handle numbered lists
-      if (/^\d+\.\s/.test(line)) {
-        return (
-          <li key={i} className="ml-4 list-decimal">
-            {line.replace(/^\d+\.\s/, '')}
-          </li>
-        );
-      }
-      // Handle bold text
-      const boldFormatted = line.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-      // Handle code
-      const codeFormatted = boldFormatted.replace(/`(.*?)`/g, '<code class="bg-muted px-1 py-0.5 rounded text-sm">$1</code>');
+      let isBullet = false;
+      let isNumbered = false;
+      let isHeading1 = false;
+      let isHeading2 = false;
+      let isHeading3 = false;
       
+      let textContent = line;
+
+      // Check block-level formatting
+      if (textContent.startsWith('- ') || textContent.startsWith('* ')) {
+        isBullet = true;
+        textContent = textContent.substring(2);
+      } else if (/^\d+\.\s/.test(textContent)) {
+        isNumbered = true;
+        textContent = textContent.replace(/^\d+\.\s/, '');
+      } else if (textContent.startsWith('### ')) {
+        isHeading3 = true;
+        textContent = textContent.substring(4);
+      } else if (textContent.startsWith('## ')) {
+        isHeading2 = true;
+        textContent = textContent.substring(3);
+      } else if (textContent.startsWith('# ')) {
+        isHeading1 = true;
+        textContent = textContent.substring(2);
+      }
+
+      // Handle inline formatting
+      let formattedText = textContent;
+      // Handle bold
+      formattedText = formattedText.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      // Handle italic
+      formattedText = formattedText.replace(/\*(.*?)\*/g, '<em>$1</em>');
+      // Handle code
+      formattedText = formattedText.replace(/`(.*?)`/g, '<code class="bg-muted px-1 py-0.5 rounded text-sm">$1</code>');
+
+      // Return appropriate JSX
+      if (isBullet) {
+        return (
+          <li key={i} className="ml-4 list-disc mt-1 marker:text-foreground">
+            <span dangerouslySetInnerHTML={{ __html: formattedText }} />
+          </li>
+        );
+      }
+      if (isNumbered) {
+        return (
+          <li key={i} className="ml-4 list-decimal mt-1 marker:text-foreground">
+            <span dangerouslySetInnerHTML={{ __html: formattedText }} />
+          </li>
+        );
+      }
+      if (isHeading1) {
+        return <h1 key={i} className="text-2xl font-bold mt-5 mb-2" dangerouslySetInnerHTML={{ __html: formattedText }} />;
+      }
+      if (isHeading2) {
+        return <h2 key={i} className="text-xl font-bold mt-4 mb-2" dangerouslySetInnerHTML={{ __html: formattedText }} />;
+      }
+      if (isHeading3) {
+        return <h3 key={i} className="text-lg font-bold mt-3 mb-2" dangerouslySetInnerHTML={{ __html: formattedText }} />;
+      }
+
       return (
-        <p key={i} className={line === '' ? 'h-4' : ''} dangerouslySetInnerHTML={{ __html: codeFormatted }} />
+        <p key={i} className={line === '' ? 'h-3' : 'mt-1.5'} dangerouslySetInnerHTML={{ __html: formattedText }} />
       );
     });
   };
